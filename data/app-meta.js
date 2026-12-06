@@ -3,7 +3,7 @@ window.APP_META = {
   name: 'Psych Tickler',
   short: 'Psych',
   tagline: 'Get to know the department',
-  version: '1.6.0',
+  version: '1.7.0',
   repo: 'psychtickler',
   attribution: 'App created by Isabella Navarro, MD. Latest version December 2026. isaymotion@gmail.com'
 };
