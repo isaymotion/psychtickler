@@ -186,6 +186,8 @@
     applyTheme(mode);
   }
   applyTheme(getTheme());
+  /* ===== Colour themes (js/skins.js, shared across the isaymotion apps) ===== */
+  if (window.Skins) Skins.init({ get: function () { return store.get('skin', 'app'); }, set: function (v) { if (v === 'app') store.del('skin'); else store.set('skin', v); } });
   (function () {
     var btn = document.getElementById('theme-btn');
     if (btn) btn.addEventListener('click', function () {
@@ -226,12 +228,13 @@
       panel.setAttribute('aria-label', t('textsize.title'));
       panel.innerHTML = '<p class="text-size-panel__title">' + esc(t('textsize.title')) + '</p><div class="seg">' + TEXT_SIZES.map(function (z, i) {
         return '<label><input type="radio" name="textSize" value="' + z[0] + '"' + (cur === z[0] ? ' checked' : '') + '><span style="font-size:' + (0.82 + i * 0.1).toFixed(2) + 'rem">' + esc(t(z[1])) + '</span></label>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' + (window.Skins ? Skins.pickerHTML(t('skin.title')) : '');
     }
     function open() { build(); panel.hidden = false; btn.setAttribute('aria-expanded', 'true'); var f = panel.querySelector('input:checked'); if (f) f.focus(); }
     function close() { if (panel.hidden) return; panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', function (e) { e.stopPropagation(); if (panel.hidden) open(); else close(); });
     panel.addEventListener('change', function (e) {
+      if (e.target.name === 'skin' && window.Skins) Skins.set(e.target.value);
       if (e.target.name === 'textSize') { store.set('textSize', e.target.value); applyTextSize(e.target.value); syncSizeRadios(e.target.value); }
     });
     document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); });
@@ -627,6 +630,7 @@
         segGroup('lang', t('about.language'), [['en', t('about.langEn')], ['tl', t('about.langTl')]], lang) +
         segGroup('theme', t('theme.title'), [['auto', t('theme.auto')], ['light', t('theme.light')], ['dark', t('theme.dark')]], getTheme()) +
         segGroup('aboutTextSize', t('textsize.title'), sizes, String(store.get('textSize', '100'))) +
+        (window.Skins ? Skins.pickerHTML(t('skin.title')) : '') +
         '<div class="setting"><span class="field__l">' + esc(t('bt.banner.title')) + '</span><p class="field__h">' + esc(t('bt.banner.hint')) + '</p><p class="form__acts"><input type="file" id="banner-file" class="sr-only" accept="image/*"><label class="btn" for="banner-file" id="banner-label">' + esc(t('bt.banner.choose')) + '</label>' + (bannerSrc() ? '<button type="button" class="link-btn" id="banner-rm">' + esc(t('bt.banner.remove')) + '</button>' : '') + '</p><p class="form__status" id="banner-status" role="status"></p></div>' +
         '<label class="field setting"><span class="field__l">' + esc(t('bt.batchName')) + '</span><input type="text" name="batchName" maxlength="60" value="' + esc(batchName()) + '" placeholder="Batch 2027"><span class="field__h">' + esc(t('bt.batchNameHint')) + '</span></label>' +
         '<label class="field setting"><span class="field__l">' + esc(t('bt.day.setting')) + '</span><input type="date" name="startDate" value="' + esc(startDate()) + '"><span class="field__h">' + esc(t('bt.day.hint')) + '</span></label>' +
@@ -5289,6 +5293,7 @@
     var n = e.target && e.target.name, v = e.target && e.target.value;
     if (n === 'lang') { setLang(v); var again = main.querySelector('input[name="lang"]:checked'); if (again) again.focus(); }
     else if (n === 'theme') setTheme(v);
+    else if (n === 'skin' && window.Skins) Skins.set(v);
     else if (n === 'aboutTextSize') { store.set('textSize', v); applyTextSize(v); }
     else if (n === 'batchName') store.set('batchName', cleanText(v, 60));
     else if (n === 'startDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) store.set('startDate', v); else store.del('startDate'); }
