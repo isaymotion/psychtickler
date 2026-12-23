@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.10.0',
+    date: '2026-12-23',
+    title: 'Cleaner top bar and Home',
+    items: [
+      { type: 'update', text: 'Cleaner top bar on phones, the same as the Kaplan and Stahl apps: menu, back, forward, the app name, a search button and Aa. Tap the search button to search full screen; Cancel closes it.' },
+      { type: 'update', text: 'Light, dark and match device now sit in Aa on phones, with text size and colour.' },
+      { type: 'update', text: 'Calmer Home: search first, a smaller picture, then your card and today’s cards. Cloud sync is in the menu on phones.' },
+      { type: 'update', text: 'The last tab is now More: it opens the whole menu, with Display and Back up your data at the end.' }
+    ]
+  },
+  {
     version: '1.9.0',
     date: '2026-12-17',
     title: 'Save the app for offline use',
