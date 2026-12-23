@@ -1324,3 +1324,9 @@ button.nav-item{width:100%;border:0;background:none;font:inherit;color:inherit;t
 @media (max-width:720px){.brand__name{font-size:1rem!important}.brand{margin-left:2px!important;gap:7px!important}}
 html.focus-mode .home2,html.focus-mode .home2+.home{max-width:none}
 html.focus-mode .home2 h1{padding-right:52px}
+
+/* ===== 1.10.1: phone layout fixes ===== */
+.home-chat__chip{position:relative}                       /* keeps the screen-reader text inside the scrolling chip row, so Home no longer runs wider than the phone */
+.wrap.page.kudos,.wrap.page.cup,.wrap.page.polls{display:block;margin:0 auto;padding:32px clamp(16px,4vw,32px) 72px}   /* these pages share a class name with their list, which removed the page margins */
+@media (max-width:759px){.wrap.page.kudos,.wrap.page.cup,.wrap.page.polls{padding-top:18px}}
+main .ch-row .badge.badge{color:var(--accent-ink)}   /* Pinned, Residents only: readable on the accent colour */

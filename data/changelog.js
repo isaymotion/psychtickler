@@ -4,6 +4,16 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.10.1',
+    date: '2026-12-23',
+    title: 'Phone layout fixes',
+    items: [
+      { type: 'correction', text: 'Home no longer slides sideways on phones that joined Cloud sync.', href: '#/' },
+      { type: 'correction', text: 'Kudos wall, Polls and potluck, and Year-level cup have their side margins back.', href: '#/kudos' },
+      { type: 'correction', text: 'Chat: the Pinned and Residents only labels are easier to read.', href: '#/chat' }
+    ]
+  },
+  {
     version: '1.10.0',
     date: '2026-12-23',
     title: 'Cleaner top bar and Home',
