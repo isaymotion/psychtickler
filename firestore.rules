@@ -1,10 +1,12 @@
 rules_version = '2';
-// ONE RULES FILE FOR BOTH APPS. Batch Tickler and Psych Tickler share the Firebase project "batch-tickler",
-// and a project has a single Firestore rules file. This file contains BOTH sets of rules:
+// ONE RULES FILE FOR ALL FOUR APPS. Batch Tickler, Psych Tickler, DutySched and the MMWGH Manual share the Firebase project "batch-tickler",
+// and a project has a single Firestore rules file. This file contains ALL the rules:
 //   /batches/{b}/…   Batch Tickler  (unchanged from its 1.21.0 rules)
 //   /programs/{p}/…  Psych Tickler  (1.0.0)
+//   /programs/{p}/manual, manualParts   MMWGH Manual (1.23.0); it uses Psych Tickler's member list
+//   /duty/{d}/…      DutySched      (1.7.0)
 // Paste this whole file into Firebase console › Databases & Storage › Firestore › Rules, then Publish.
-// Never paste the older Batch Tickler-only file again: it would switch Psych Tickler off.
+// Never paste an older file again: it would switch the newer apps off. The same file is kept in all four repos.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -203,6 +205,27 @@ service cloud.firestore {
         allow delete: if pIsAdmin(p) || (signedIn() && resource.data.owner == request.auth.uid);
       }
 
+      // MMWGH Manual, members' pages. "index" lists the packs; each pack is cut into manualParts documents of at most 900,000 characters.
+      // Members read; admins write. A part is never changed once written, only added or deleted.
+      match /manual/index {
+        allow get: if pIsMember(p) || isOwner();
+        allow create: if pIsAdmin(p) && manualIndexOk() && request.resource.data.rev == 1;
+        allow update: if pIsAdmin(p) && manualIndexOk() && request.resource.data.rev == resource.data.rev + 1;
+      }
+      function manualIndexOk() {
+        return request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'packs'])
+          && request.resource.data.by == request.auth.uid && request.resource.data.updated is number
+          && request.resource.data.rev is int
+          && request.resource.data.packs is list && request.resource.data.packs.size() <= 20;
+      }
+      match /manualParts/{id} {
+        allow get: if pIsMember(p) || isOwner();
+        allow create: if pIsAdmin(p)
+          && request.resource.data.keys().hasOnly(['d', 'by']) && request.resource.data.by == request.auth.uid
+          && request.resource.data.d is string && request.resource.data.d.size() <= 900000;
+        allow delete: if pIsAdmin(p);
+      }
+
       match /events/{id} {
         allow read: if pIsMember(p) || isOwner();
         allow create, update: if pIsMember(p)
@@ -320,6 +343,66 @@ service cloud.firestore {
           allow delete: if pIsMember(p) && (request.auth.uid == uid || pIsAdmin(p)
             || get(/databases/$(database)/documents/programs/$(p)/polls/$(id)).data.by == request.auth.uid);
         }
+      }
+    }
+
+    // ===================================== DUTYSCHED =====================================
+    // Owner: creates the program space and names admins (isAdmin() above). Admins (the chief resident): member row admin == true.
+    // private/main holds everything and is for admins only. shared/main is the residents' copy: no emails, notes or reasons for leave.
+    // The two are written together. rev goes up by exactly one, so an out-of-date phone is refused and has to fetch and merge first.
+    function dIsMember(p) { return signedIn() && exists(/databases/$(database)/documents/duty/$(p)/members/$(request.auth.uid)); }
+    function dIsAdmin(p) {
+      return isAdmin() || (dIsMember(p)
+        && get(/databases/$(database)/documents/duty/$(p)/members/$(request.auth.uid)).data.get('admin', false) == true);
+    }
+    function dMainOk() {
+      return request.resource.data.by == request.auth.uid
+        && request.resource.data.updated is number
+        && request.resource.data.rev is int
+        && request.resource.data.roster is list && request.resource.data.roster.size() <= 200
+        && request.resource.data.hol is map;
+    }
+
+    match /duty/{p} {
+      allow get: if signedIn();              // the join code is the document id; the document holds only the program's name
+      allow list, create, update, delete: if isAdmin();
+
+      match /requests/{uid} {
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.auth.token.email_verified == true
+          && request.resource.data.keys().hasOnly(['name', 'email', 'created'])
+          && shortText(request.resource.data.name, 80)
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.created is number;
+        allow get: if signedIn() && (request.auth.uid == uid || dIsAdmin(p));
+        allow list: if dIsAdmin(p);
+        allow delete: if dIsAdmin(p) || (signedIn() && request.auth.uid == uid);
+      }
+
+      // Residents see only their own row. An admin adds and removes residents; only the owner makes, changes or removes admins.
+      match /members/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || dIsAdmin(p));
+        allow list: if dIsAdmin(p);
+        allow create: if dIsAdmin(p)
+          && request.resource.data.keys().hasOnly(['name', 'email', 'joined', 'admin'])
+          && (isAdmin() || request.resource.data.admin == false);
+        allow update: if isAdmin();
+        allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid) || (dIsAdmin(p) && resource.data.admin == false);
+      }
+
+      match /private/main {
+        allow get: if dIsAdmin(p);
+        allow create: if dIsAdmin(p) && dMainOk() && request.resource.data.rev == 1
+          && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'roster', 'unavail', 'hol']);
+        allow update: if dIsAdmin(p) && dMainOk() && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'roster', 'unavail', 'hol']);
+      }
+      match /shared/main {
+        allow get: if dIsMember(p) || isAdmin();
+        allow create: if dIsAdmin(p) && dMainOk() && request.resource.data.rev == 1
+          && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'roster', 'away', 'hol']);
+        allow update: if dIsAdmin(p) && dMainOk() && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.keys().hasOnly(['rev', 'updated', 'by', 'roster', 'away', 'hol']);
       }
     }
   }

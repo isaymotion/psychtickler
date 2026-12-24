@@ -31,7 +31,20 @@
       return { uid: u.uid, email: email, name: u.displayName || '', verified: !!u.emailVerified, owner: owner, admin: owner || !!flags.admin, role: flags.role, batch: flags.batch };
     }
 
-    return {
+    // A request that never gets an answer would leave the app waiting for good: give up after a while, so it can say so and be tried again.
+    function limited(api, limits) {
+      Object.keys(limits).forEach(function (k) {
+        var fn = api[k]; if (!fn) return;
+        api[k] = function () {
+          var a = arguments, timer;
+          return Promise.race([Promise.resolve().then(function () { return fn.apply(api, a); }), new Promise(function (ok, no) { timer = setTimeout(function () { no({ code: 'unavailable-timeout' }); }, limits[k] * 1000); })])
+            .then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); throw e; });
+        };
+      });
+      return api;
+    }
+
+    return limited({
       user: user,
       ready: function () {   // resolves once the saved sign-in (if any) has been restored
         if (readyP) return readyP;
@@ -203,6 +216,6 @@
       pollDelete: function (code, id) {
         return F.getDocs(col(ROOT, code, 'polls', id, 'votes')).then(function (s) { var b = F.writeBatch(db); s.forEach(function (x) { b.delete(x.ref); }); b.delete(d(ROOT, code, 'polls', id)); return b.commit(); });
       }
-    };
+    }, { getBatch: 25, status: 25, self: 25, members: 25, putCard: 60, partsSince: 60, cardsSince: 90, putEvent: 25, eventsSince: 25, didacticsSince: 25 });
   };
 })();

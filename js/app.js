@@ -3124,7 +3124,7 @@
       return first.then(function () { return pushMe(api, cst()); }).then(function () {
         if (opts.pushOnly) return (c.evDel || []).length || storedEvents().some(function (e) { return e.updated > (c.evPush || ''); }) ? syncEvents(api, cst()).then(function () { return null; }) : null;
         var full = cst().lastFull !== dayNum(new Date()) || !getMe();   // a device without My card looks at every card, so it can find its own
-        var info = full || opts.force ? api.getBatch(c.code).then(function (b) { if (b) cset(function (x) { x.name = b.name || x.name; x.tmdbKey = okTmdbKey(b.tmdbKey); }); }).catch(function () {}) : Promise.resolve();
+        var info = full || opts.force ? api.getBatch(c.code).then(function (b) { if (b) cset(function (x) { x.name = b.name || x.name; x.tmdbKey = okTmdbKey(b.tmdbKey); }); }).catch(function (e) { if (/timeout/.test(String(e && e.code || ''))) throw e; }) : Promise.resolve();
         return info.then(function () { return pullCards(api, cst(), full); })
           .then(function (r) { return pullParts(api, cst(), full || opts.force).then(function (n) { if (n) r.updated += n; return r; }); })
           .then(function (r) { return syncEvents(api, cst()).then(function (n) { r.events = n; return r; }); })
@@ -3286,7 +3286,7 @@
     }).then(function (list) {
       var roles = {}; list.forEach(function (m) { roles[m.uid] = { role: m.role || 'resident', batch: +m.batch || 0, admin: !!m.admin }; });
       store.set('roles', roles);
-    }).catch(function () {});
+    }).catch(function (e) { if (/timeout/.test(String(e && e.code || ''))) throw e; });   // no answer at all: stop here and say so
   }
   function pullParts(api, c, full) {   // restricted fields I may read; kept apart from the cards (store `parts`) and laid over them when shown
     if (!api.partsSince) return Promise.resolve(0);
